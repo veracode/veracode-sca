@@ -106,6 +106,34 @@ const extractScanUrl = (output: string): string | null => {
 }
 
 
+const parseScanFindingsAndCheckBreakBuild = async (options: Options): Promise<void> => {
+    try {
+        if (!existsSync(SCA_OUTPUT_FILE)) {
+            core.warning(`SCA results file not found: ${SCA_OUTPUT_FILE}`);
+            return;
+        }
+
+        const jsonContent = readFileSync(SCA_OUTPUT_FILE, 'utf-8');
+        const parsedOutput = JSON.parse(jsonContent);
+        
+        const scanRecord = parsedOutput.records?.find((record: any) =>
+            record?.metadata?.recordType === "SCAN"
+        );
+
+        if (!scanRecord || (scanRecord.vulnerabilities.length === 0 && scanRecord.libraries.length === 0 && scanRecord.unmatchedLibraries.length === 0 && scanRecord.vulnMethods.length === 0)) {
+            core.info('✓ Veracode SCA scan executed successfully - no findings');
+        } else {
+            core.warning('⚠ Veracode SCA scan found findings');
+            
+            if (options.breakBuildOnPolicyFindings === 'true') {
+                core.setFailed('Veracode SCA Scan failed: Findings detected');
+            }
+        }
+    } catch (error: any) {
+        core.error(`Error parsing SCA results: ${error.message || error}`);
+    }
+};
+
 /**
  * Upload SCA scan artifacts
  * @param artifactClient - GitHub Actions artifact client
@@ -180,7 +208,7 @@ async function runScan(options: Options): Promise<void> {
         if (options.scaFixEnabled) {
             // Use --json --show-cli for unified output (JSON to file, CLI text to stdout)
             commandOutput = `--json=${SCA_OUTPUT_FILE} --show-cli`;
-        } else if (options.createIssues) {
+        } else if (options.createIssues || options.breakBuildOnPolicyFindings) {
             // JSON output for issue creation
             commandOutput = `--json=${SCA_OUTPUT_FILE}`;
         }
@@ -608,10 +636,13 @@ async function runScan(options: Options): Promise<void> {
 
                         core.info(summary_message);
                     }
+
                     // if scan was set to fail the pipeline should fail and show a summary of the scan results
                      if (code != null && code > 0 && (options.breakBuildOnPolicyFindings == 'true')) {
                         let summary_info = "Veracode SCA Scan failed with exit code " + code + "\n"
                         core.setFailed(summary_info)
+                    }else {
+                        await parseScanFindingsAndCheckBreakBuild(options);
                     }
 
                     // Store output files as artifacts
@@ -862,11 +893,13 @@ async function runScan(options: Options): Promise<void> {
                         if (https_proxy) process.env.https_proxy = https_proxy
                         if (no_proxy) process.env.no_proxy = no_proxy
                     }
-
+                    
                     // if scan was set to fail the pipeline should fail and show a summary of the scan results
                     if (code != null && code > 0 && (options.breakBuildOnPolicyFindings == 'true')) {
                         let summary_info = "Veracode SCA Scan failed with exit code " + code + "\n"
                         core.setFailed(summary_info)
+                    } else {
+                        await parseScanFindingsAndCheckBreakBuild(options);
                     }
                     //run(options,core.info);
                     core.info('Finish command');
