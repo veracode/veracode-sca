@@ -719,7 +719,7 @@ async function runScan(options: Options): Promise<void> {
                         const dataStr = data.toString();
                         output = `${output}${dataStr}`;
                         // Also log to see output in real-time
-                        //core.info(dataStr);
+                        core.info(dataStr);
                     });
 
                     execution.stderr!.on('data', (data) => {

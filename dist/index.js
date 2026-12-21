@@ -114186,7 +114186,7 @@ function runScan(options) {
                             const dataStr = data.toString();
                             output = `${output}${dataStr}`;
                             // Also log to see output in real-time
-                            //core.info(dataStr);
+                            core.info(dataStr);
                         });
                         execution.stderr.on('data', (data) => {
                             const dataStr = data.toString();
