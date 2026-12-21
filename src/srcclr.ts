@@ -123,11 +123,7 @@ const parseScanFindingsAndCheckBreakBuild = async (options: Options): Promise<vo
         if (!scanRecord || (scanRecord.vulnerabilities.length === 0 && scanRecord.libraries.length === 0 && scanRecord.unmatchedLibraries.length === 0 && scanRecord.vulnMethods.length === 0)) {
             core.info('✓ Veracode SCA scan executed successfully - no findings');
         } else {
-            core.warning('⚠ Veracode SCA scan found findings');
-            
-            if (options.breakBuildOnPolicyFindings === 'true') {
                 core.setFailed('Veracode SCA Scan failed: Findings detected');
-            }
         }
     } catch (error: any) {
         core.error(`Error parsing SCA results: ${error.message || error}`);
@@ -205,12 +201,12 @@ async function runScan(options: Options): Promise<void> {
         const shouldGenerateJson = options.createIssues || options.scaFixEnabled;
         let commandOutput = '';
 
-        if (options.scaFixEnabled) {
+        if (options.scaFixEnabled || options.breakBuildOnPolicyFindings === "true") {
             // Use --json --show-cli for unified output (JSON to file, CLI text to stdout)
             commandOutput = `--json=${SCA_OUTPUT_FILE} --show-cli`;
         } else if (options.createIssues || options.breakBuildOnPolicyFindings) {
             // JSON output for issue creation
-            commandOutput = `--json=${SCA_OUTPUT_FILE} --show-cli`;
+             commandOutput = `--json=${SCA_OUTPUT_FILE}`;
         }
 
         // Always use the base artifact name regardless of output format
@@ -240,6 +236,10 @@ async function runScan(options: Options): Promise<void> {
                         core.info(`Scan URL extracted: ${scanUrl}`);
                     } else {
                         core.info('Scan URL not found in output');
+                    }
+
+                    if(options.breakBuildOnPolicyFindings === "true"){
+                      await parseScanFindingsAndCheckBreakBuild(options)
                     }
                 }
                 catch (error: any) {
@@ -379,6 +379,10 @@ async function runScan(options: Options): Promise<void> {
                             core.info('"Full Report Details" line not found in output');
                         }
                     }
+
+                if(options.breakBuildOnPolicyFindings === "true"){
+                   await parseScanFindingsAndCheckBreakBuild(options)
+                 }
                 }
                 catch (error: any) {
                     // execSync throws on non-zero exit, but output might still be in error.stdout or error.stderr
@@ -404,6 +408,8 @@ async function runScan(options: Options): Promise<void> {
                         core.info(`Could not extract URL. Output length: ${output.length}, stderr length: ${stderrOutput.length}`);
                     }
                 }
+
+             
 
                 //write output to file
                 // writeFile('scaResults.txt', output, (err) => {
@@ -641,7 +647,7 @@ async function runScan(options: Options): Promise<void> {
                      if (code != null && code > 0 && (options.breakBuildOnPolicyFindings == 'true')) {
                         let summary_info = "Veracode SCA Scan failed with exit code " + code + "\n"
                         core.setFailed(summary_info)
-                    }else {
+                    }else if(options.breakBuildOnPolicyFindings === 'true'){
                         await parseScanFindingsAndCheckBreakBuild(options);
                     }
 
@@ -898,7 +904,8 @@ async function runScan(options: Options): Promise<void> {
                     if (code != null && code > 0 && (options.breakBuildOnPolicyFindings == 'true')) {
                         let summary_info = "Veracode SCA Scan failed with exit code " + code + "\n"
                         core.setFailed(summary_info)
-                    } else {
+                    } else if(options.breakBuildOnPolicyFindings === "true"){
+                        // check for vulnerability length to fail the job
                         await parseScanFindingsAndCheckBreakBuild(options);
                     }
                     //run(options,core.info);

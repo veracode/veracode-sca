@@ -113620,10 +113620,7 @@ const parseScanFindingsAndCheckBreakBuild = (options) => __awaiter(void 0, void 
             core.info('✓ Veracode SCA scan executed successfully - no findings');
         }
         else {
-            core.warning('⚠ Veracode SCA scan found findings');
-            if (options.breakBuildOnPolicyFindings === 'true') {
-                core.setFailed('Veracode SCA Scan failed: Findings detected');
-            }
+            core.setFailed('Veracode SCA Scan failed: Findings detected');
         }
     }
     catch (error) {
@@ -113699,13 +113696,13 @@ function runScan(options) {
             // or when createIssues is true (JSON for issue creation)
             const shouldGenerateJson = options.createIssues || options.scaFixEnabled;
             let commandOutput = '';
-            if (options.scaFixEnabled) {
+            if (options.scaFixEnabled || options.breakBuildOnPolicyFindings === "true") {
                 // Use --json --show-cli for unified output (JSON to file, CLI text to stdout)
                 commandOutput = `--json=${index_1.SCA_OUTPUT_FILE} --show-cli`;
             }
             else if (options.createIssues || options.breakBuildOnPolicyFindings) {
                 // JSON output for issue creation
-                commandOutput = `--json=${index_1.SCA_OUTPUT_FILE} --show-cli`;
+                commandOutput = `--json=${index_1.SCA_OUTPUT_FILE}`;
             }
             // Always use the base artifact name regardless of output format
             // (whether it contains JSON+TXT with --show-cli or TXT only)
@@ -113732,6 +113729,9 @@ function runScan(options) {
                         }
                         else {
                             core.info('Scan URL not found in output');
+                        }
+                        if (options.breakBuildOnPolicyFindings === "true") {
+                            yield parseScanFindingsAndCheckBreakBuild(options);
                         }
                     }
                     catch (error) {
@@ -113867,6 +113867,9 @@ function runScan(options) {
                             else {
                                 core.info('"Full Report Details" line not found in output');
                             }
+                        }
+                        if (options.breakBuildOnPolicyFindings === "true") {
+                            yield parseScanFindingsAndCheckBreakBuild(options);
                         }
                     }
                     catch (error) {
@@ -114110,7 +114113,7 @@ function runScan(options) {
                                 let summary_info = "Veracode SCA Scan failed with exit code " + code + "\n";
                                 core.setFailed(summary_info);
                             }
-                            else {
+                            else if (options.breakBuildOnPolicyFindings === 'true') {
                                 yield parseScanFindingsAndCheckBreakBuild(options);
                             }
                             // Store output files as artifacts
@@ -114359,7 +114362,8 @@ function runScan(options) {
                                 let summary_info = "Veracode SCA Scan failed with exit code " + code + "\n";
                                 core.setFailed(summary_info);
                             }
-                            else {
+                            else if (options.breakBuildOnPolicyFindings === "true") {
+                                // check for vulnerability length to fail the job
                                 yield parseScanFindingsAndCheckBreakBuild(options);
                             }
                             //run(options,core.info);
