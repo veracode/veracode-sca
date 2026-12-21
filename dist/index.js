@@ -113705,7 +113705,7 @@ function runScan(options) {
             }
             else if (options.createIssues || options.breakBuildOnPolicyFindings) {
                 // JSON output for issue creation
-                commandOutput = `--json=${index_1.SCA_OUTPUT_FILE}`;
+                commandOutput = `--json=${index_1.SCA_OUTPUT_FILE} --show-cli`;
             }
             // Always use the base artifact name regardless of output format
             // (whether it contains JSON+TXT with --show-cli or TXT only)
@@ -114186,7 +114186,7 @@ function runScan(options) {
                             const dataStr = data.toString();
                             output = `${output}${dataStr}`;
                             // Also log to see output in real-time
-                            core.info(dataStr);
+                            //core.info(dataStr);
                         });
                         execution.stderr.on('data', (data) => {
                             const dataStr = data.toString();

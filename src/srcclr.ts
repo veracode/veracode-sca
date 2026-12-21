@@ -210,7 +210,7 @@ async function runScan(options: Options): Promise<void> {
             commandOutput = `--json=${SCA_OUTPUT_FILE} --show-cli`;
         } else if (options.createIssues || options.breakBuildOnPolicyFindings) {
             // JSON output for issue creation
-            commandOutput = `--json=${SCA_OUTPUT_FILE}`;
+            commandOutput = `--json=${SCA_OUTPUT_FILE} --show-cli`;
         }
 
         // Always use the base artifact name regardless of output format
@@ -719,7 +719,7 @@ async function runScan(options: Options): Promise<void> {
                         const dataStr = data.toString();
                         output = `${output}${dataStr}`;
                         // Also log to see output in real-time
-                        core.info(dataStr);
+                        //core.info(dataStr);
                     });
 
                     execution.stderr!.on('data', (data) => {
