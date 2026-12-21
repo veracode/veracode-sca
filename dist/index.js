@@ -113606,6 +113606,30 @@ const extractScanUrl = (output) => {
     core.info('=== URL extraction complete ===');
     return null;
 };
+const parseScanFindingsAndCheckBreakBuild = (options) => __awaiter(void 0, void 0, void 0, function* () {
+    var _a;
+    try {
+        if (!(0, fs_1.existsSync)(index_1.SCA_OUTPUT_FILE)) {
+            core.warning(`SCA results file not found: ${index_1.SCA_OUTPUT_FILE}`);
+            return;
+        }
+        const jsonContent = (0, fs_1.readFileSync)(index_1.SCA_OUTPUT_FILE, 'utf-8');
+        const parsedOutput = JSON.parse(jsonContent);
+        const scanRecord = (_a = parsedOutput.records) === null || _a === void 0 ? void 0 : _a.find((record) => { var _a; return ((_a = record === null || record === void 0 ? void 0 : record.metadata) === null || _a === void 0 ? void 0 : _a.recordType) === "SCAN"; });
+        if (!scanRecord || (scanRecord.vulnerabilities.length === 0 && scanRecord.libraries.length === 0 && scanRecord.unmatchedLibraries.length === 0 && scanRecord.vulnMethods.length === 0)) {
+            core.info('✓ Veracode SCA scan executed successfully - no findings');
+        }
+        else {
+            core.warning('⚠ Veracode SCA scan found findings');
+            if (options.breakBuildOnPolicyFindings === 'true') {
+                core.setFailed('Veracode SCA Scan failed: Findings detected');
+            }
+        }
+    }
+    catch (error) {
+        core.error(`Error parsing SCA results: ${error.message || error}`);
+    }
+});
 /**
  * Upload SCA scan artifacts
  * @param artifactClient - GitHub Actions artifact client
@@ -113679,7 +113703,7 @@ function runScan(options) {
                 // Use --json --show-cli for unified output (JSON to file, CLI text to stdout)
                 commandOutput = `--json=${index_1.SCA_OUTPUT_FILE} --show-cli`;
             }
-            else if (options.createIssues) {
+            else if (options.createIssues || options.breakBuildOnPolicyFindings) {
                 // JSON output for issue creation
                 commandOutput = `--json=${index_1.SCA_OUTPUT_FILE}`;
             }
@@ -114086,6 +114110,9 @@ function runScan(options) {
                                 let summary_info = "Veracode SCA Scan failed with exit code " + code + "\n";
                                 core.setFailed(summary_info);
                             }
+                            else {
+                                yield parseScanFindingsAndCheckBreakBuild(options);
+                            }
                             // Store output files as artifacts
                             const { DefaultArtifactClient } = __nccwpck_require__(76846);
                             const artifactV1 = __nccwpck_require__(20166);
@@ -114331,6 +114358,9 @@ function runScan(options) {
                             if (code != null && code > 0 && (options.breakBuildOnPolicyFindings == 'true')) {
                                 let summary_info = "Veracode SCA Scan failed with exit code " + code + "\n";
                                 core.setFailed(summary_info);
+                            }
+                            else {
+                                yield parseScanFindingsAndCheckBreakBuild(options);
                             }
                             //run(options,core.info);
                             core.info('Finish command');
